@@ -204,6 +204,22 @@ class SelectorMixin(TransformerMixin, metaclass=ABCMeta):
         return input_features[self.get_support()]
 
 
+def _get_auto_feature_importances(estimator):
+    missing = object()
+    # A property can recompute importances on every lookup.
+    for name in ("coef_", "feature_importances_"):
+        importances = getattr(estimator, name, missing)
+        if importances is not missing:
+            return importances
+    raise ValueError(
+        "when `importance_getter=='auto'`, the underlying "
+        f"estimator {estimator.__class__.__name__} should have "
+        "`coef_` or `feature_importances_` attribute. Either "
+        "pass a fitted estimator to feature selector or call fit "
+        "before calling transform."
+    )
+
+
 def _get_feature_importances(estimator, getter, transform_func=None, norm_order=1):
     """
     Retrieve and aggregate (ndim > 1)  the feature importances
@@ -234,18 +250,7 @@ def _get_feature_importances(estimator, getter, transform_func=None, norm_order=
     """
     if isinstance(getter, str):
         if getter == "auto":
-            if hasattr(estimator, "coef_"):
-                getter = attrgetter("coef_")
-            elif hasattr(estimator, "feature_importances_"):
-                getter = attrgetter("feature_importances_")
-            else:
-                raise ValueError(
-                    "when `importance_getter=='auto'`, the underlying "
-                    f"estimator {estimator.__class__.__name__} should have "
-                    "`coef_` or `feature_importances_` attribute. Either "
-                    "pass a fitted estimator to feature selector or call fit "
-                    "before calling transform."
-                )
+            getter = _get_auto_feature_importances
         else:
             getter = attrgetter(getter)
     elif not callable(getter):
