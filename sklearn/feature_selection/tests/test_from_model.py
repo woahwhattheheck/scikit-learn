@@ -596,6 +596,24 @@ def test_importance_getter(estimator, importance_getter):
     assert selector.transform(data).shape[1] == 1
 
 
+def test_auto_importance_getter_computes_forest_importances_once():
+    class CountingForest(RandomForestClassifier):
+        @property
+        def feature_importances_(self):
+            self.importance_reads_ += 1
+            return super().feature_importances_
+
+    estimator = CountingForest(n_estimators=5, random_state=0).fit(data, y)
+    estimator.importance_reads_ = 0
+    selector = SelectFromModel(estimator, prefit=True)
+    first = selector.transform(data[:1])
+    assert estimator.importance_reads_ == 1
+
+    second = selector.transform(data[:1])
+    assert estimator.importance_reads_ == 2
+    assert_array_equal(first, second)
+
+
 @pytest.mark.parametrize("PLSEstimator", [CCA, PLSCanonical, PLSRegression])
 def test_select_from_model_pls(PLSEstimator):
     """Check the behaviour of SelectFromModel with PLS estimators.
